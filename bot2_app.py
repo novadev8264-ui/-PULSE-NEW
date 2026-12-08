@@ -1175,7 +1175,6 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         if q.message: await q.message.delete()
         return
     if data.startswith("ui:"):
-        await q.answer("این دکمه‌ها فعلاً فقط ظاهر پنل هستند.")
         return
     if data.startswith("help:"):
         try: page = int(data.split(":", 1)[1])
