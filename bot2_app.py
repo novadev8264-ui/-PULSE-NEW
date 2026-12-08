@@ -711,16 +711,17 @@ def anticheat_settings_keyboard(current: dict) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(fancy_button_label("🟢 • زمان بررسی خیانت"), callback_data="ui:anticheat:time")],
         [InlineKeyboardButton("⏪", callback_data="ui:anticheat:time:down"),
          InlineKeyboardButton("‹", callback_data="ui:anticheat:time:prev"),
-         InlineKeyboardButton(f"| {window} دقیقه |", callback_data="ui:anticheat:time:value"),
+         InlineKeyboardButton(f"| {window} |", callback_data="ui:anticheat:time:value"),
          InlineKeyboardButton("›", callback_data="ui:anticheat:time:next"),
          InlineKeyboardButton("⏩", callback_data="ui:anticheat:time:up")],
         [InlineKeyboardButton(fancy_button_label("🟢 • تعداد ضدخیانت"), callback_data="ui:anticheat:count")],
         [InlineKeyboardButton("⏪", callback_data="ui:anticheat:count:down"),
          InlineKeyboardButton("‹", callback_data="ui:anticheat:count:prev"),
-         InlineKeyboardButton(f"| {count} بار |", callback_data="ui:anticheat:count:value"),
+         InlineKeyboardButton(f"| {count} |", callback_data="ui:anticheat:count:value"),
          InlineKeyboardButton("›", callback_data="ui:anticheat:count:next"),
          InlineKeyboardButton("⏩", callback_data="ui:anticheat:count:up")],
-        [InlineKeyboardButton(fancy_button_label(f"🔵 • حالت ضدخیانت : {ANTICHEAT_MODES.get(mode, 'مسدود')}"), callback_data="ui:anticheat:mode")],
+        [InlineKeyboardButton(fancy_button_label(f"🟢 • {ANTICHEAT_MODES.get(mode, 'مسدود')}"), callback_data="ui:anticheat:mode"),
+         InlineKeyboardButton(fancy_button_label("🔵 • حالت ضدخیانت"), callback_data="ui:anticheat:mode")],
         [InlineKeyboardButton(fancy_button_label("⬅️"), callback_data="panel:advanced_settings")],
     ])
 
@@ -2444,14 +2445,18 @@ async def anticheat_member_update(update: Update, context: ContextTypes.DEFAULT_
     result = "ناموفق"
     try:
         bot_member = await context.bot.get_chat_member(chat.id, context.bot.id)
+        can_demote = bool(getattr(bot_member, "can_promote_members", False))
+        can_restrict = bool(getattr(bot_member, "can_restrict_members", False))
         if mode == "ban":
-            if not getattr(bot_member, "can_restrict_members", False):
-                raise RuntimeError("ربات مجوز مسدودکردن اعضا ندارد.")
+            if not can_restrict:
+                raise RuntimeError("ربات مجوز مسدودکردن اعضا را ندارد.")
             await context.bot.ban_chat_member(chat.id, actor.id)
             result = "مدیر متخلف از گروه مسدود شد."
-        else:
-            if not getattr(bot_member, "can_promote_members", False):
-                raise RuntimeError("ربات مجوز تغییر دسترسی مدیران را ندارد.")
+        elif mode in ("demote", "mute"):
+            if not can_demote:
+                raise RuntimeError("ربات مجوز عزل مدیران را ندارد.")
+            if mode == "mute" and not can_restrict:
+                raise RuntimeError("ربات مجوز سکوت‌کردن اعضا را ندارد؛ عزل انجام نشد.")
             await context.bot.promote_chat_member(
                 chat.id, actor.id,
                 can_manage_chat=False, can_delete_messages=False,
@@ -2464,8 +2469,6 @@ async def anticheat_member_update(update: Update, context: ContextTypes.DEFAULT_
                 can_post_polls=False,
             )
             if mode == "mute":
-                if not getattr(bot_member, "can_restrict_members", False):
-                    raise RuntimeError("مدیر عزل شد، اما ربات مجوز سکوت‌کردن او را ندارد.")
                 await context.bot.restrict_chat_member(
                     chat.id, actor.id,
                     permissions=ChatPermissions(
@@ -2475,9 +2478,11 @@ async def anticheat_member_update(update: Update, context: ContextTypes.DEFAULT_
                         can_send_voice_notes=False, can_send_polls=False,
                         can_send_other_messages=False, can_add_web_page_previews=False,
                     ))
-                result = "مدیر از مدیریت عزل و در گروه سکوت شد."
+                result = "مدیر متخلف ابتدا عزل و سپس در گروه سکوت شد."
             else:
                 result = "تمام دسترسی‌های مدیریتی مدیر گرفته شد."
+        else:
+            raise RuntimeError("حالت ضدخیانت ناشناخته است.")
     except (TelegramError, RuntimeError) as exc:
         result = "اقدام خودکار انجام نشد: " + str(exc)
         LOG.warning("Anticheat action failed chat=%s actor=%s mode=%s: %s", chat.id, actor.id, mode, exc)
