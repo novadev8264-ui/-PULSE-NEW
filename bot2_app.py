@@ -60,6 +60,7 @@ PERSIAN_COMMAND_ALIASES = {
     "بن": "ban", "مسدود": "ban", "مسدودسازی": "ban", "رفع مسدودی": "unban", "سیک": "kick", "اخراج": "kick",
     "خوشامدگویی": "welcome", "فیلتر": "filter", "فیلترها": "filters",
     "حذف فیلتر": "unfilter", "قفل": "lock", "گزارش": "report",
+    "قفل تبچی": "lock_tabchi", "باز کردن تبچی": "unlock_tabchi",
     "اشتراک": "subscription", "اتصال": "ping", "شناسه": "id",
     "شناسه گروه": "id", "آیدی": "id", "آمار کاربر": "id", "حذف اخطار": "clearwarn", "لغو اخطار": "clearwarn", "پاک کردن اخطار": "clearwarn",
     "آمار": "report", "آمار گروه": "report",
@@ -2314,6 +2315,48 @@ async def post_init(app: Application) -> None:
     await app.bot.set_my_commands([], scope=BotCommandScopeAllGroupChats())
 
 
+async def lock_tabchi_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    chat = update.effective_chat
+    message = update.effective_message
+    if not chat or not message or chat.type not in (ChatType.GROUP, ChatType.SUPERGROUP):
+        return
+    if not await is_group_installed(chat.id):
+        await message.reply_text("ابتدا نصب ربات در گروه باید فعال باشد.")
+        return
+    if not await is_group_admin(update, context):
+        await message.reply_text("فقط مدیران گروه می‌توانند قفل تبچی را فعال کنند.")
+        return
+    ensure_group(chat.id, chat.title or "")
+    with db() as conn:
+        conn.execute(
+            "UPDATE group_settings SET tabchi_enabled=0,updated_at=CURRENT_TIMESTAMP WHERE chat_id=?",
+            (chat.id,),
+        )
+        conn.commit()
+    await message.reply_text("قفل تبچی فعال شد 🌟")
+
+
+async def unlock_tabchi_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    chat = update.effective_chat
+    message = update.effective_message
+    if not chat or not message or chat.type not in (ChatType.GROUP, ChatType.SUPERGROUP):
+        return
+    if not await is_group_installed(chat.id):
+        await message.reply_text("ابتدا نصب ربات در گروه باید فعال باشد.")
+        return
+    if not await is_group_admin(update, context):
+        await message.reply_text("فقط مدیران گروه می‌توانند قفل تبچی را غیرفعال کنند.")
+        return
+    ensure_group(chat.id, chat.title or "")
+    with db() as conn:
+        conn.execute(
+            "UPDATE group_settings SET tabchi_enabled=1,updated_at=CURRENT_TIMESTAMP WHERE chat_id=?",
+            (chat.id,),
+        )
+        conn.commit()
+    await message.reply_text("قفل تبچی غیر فعال شد 🌟")
+
+
 async def text_command_alias(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     message = update.effective_message
     if not message or not message.text:
@@ -2325,6 +2368,7 @@ async def text_command_alias(update: Update, context: ContextTypes.DEFAULT_TYPE)
     context._args = args
     callbacks = {
         "start": start, "help": help_command, "ping": ping, "id": show_id, "install": install_command, "nickname": nickname_command,
+        "lock_tabchi": lock_tabchi_command, "unlock_tabchi": unlock_tabchi_command,
         "panel": panel, "settings": settings_command, "security": security_command,
         "admins": admins_command, "permissions": permissions_command, "owner": owner_command,
         "support": support_command, "warn": warn_command, "clearwarn": clearwarn_command, "mute": mute_command,
