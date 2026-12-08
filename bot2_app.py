@@ -2329,7 +2329,7 @@ async def lock_tabchi_command(update: Update, context: ContextTypes.DEFAULT_TYPE
     ensure_group(chat.id, chat.title or "")
     with db() as conn:
         conn.execute(
-            "UPDATE group_settings SET tabchi_enabled=0,updated_at=CURRENT_TIMESTAMP WHERE chat_id=?",
+            "UPDATE group_settings SET tabchi_enabled=1,updated_at=CURRENT_TIMESTAMP WHERE chat_id=?",
             (chat.id,),
         )
         conn.commit()
@@ -2350,7 +2350,7 @@ async def unlock_tabchi_command(update: Update, context: ContextTypes.DEFAULT_TY
     ensure_group(chat.id, chat.title or "")
     with db() as conn:
         conn.execute(
-            "UPDATE group_settings SET tabchi_enabled=1,updated_at=CURRENT_TIMESTAMP WHERE chat_id=?",
+            "UPDATE group_settings SET tabchi_enabled=0,updated_at=CURRENT_TIMESTAMP WHERE chat_id=?",
             (chat.id,),
         )
         conn.commit()
