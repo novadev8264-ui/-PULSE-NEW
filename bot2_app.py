@@ -1891,6 +1891,75 @@ SPAM_PATTERNS = (
     re.compile(r"(?:crypto|casino|betting|giveaway|airdrop|double your money|free prize)", re.I),
 )
 
+TABCHI_PROMO_PATTERNS = (
+    re.compile(r"(?:تبلیغ|تبليغ|کسب\s*درآمد|درآمد\s*روزانه|سرمایه\s*گذاری|استخدام\s*فوری|عضویت\s*رایگان|فروش\s*ویژه)", re.I),
+    re.compile(r"(?:crypto|casino|betting|giveaway|airdrop|double your money|free prize)", re.I),
+)
+TABCHI_REPEAT_ACTIVITY: dict[tuple[int, int], deque[tuple[float, str]]] = defaultdict(deque)
+
+def tabchi_detection_reason(msg, text: str, chat_id: int, user_id: int) -> Optional[str]:
+    """Detect message-based spam signals; do not infer from profile appearance."""
+    entities = (msg.entities or []) + (msg.caption_entities or [])
+    has_link = bool(
+        re.search(r"(?:https?://|t\.me/|www\.)", text or "", re.I)
+        or any(entity.type in (MessageEntity.URL, MessageEntity.TEXT_LINK) for entity in entities)
+    )
+    if has_link:
+        return "آنتی‌بیولینک"
+    if any(pattern.search(text or "") for pattern in TABCHI_PROMO_PATTERNS):
+        return "تبلیغات مشکوک"
+    if text and text.strip():
+        key = (chat_id, user_id)
+        now = time.monotonic()
+        recent = TABCHI_REPEAT_ACTIVITY[key]
+        normalized = re.sub(r"\s+", " ", text.casefold()).strip()[:220]
+        recent.append((now, normalized))
+        while recent and now - recent[0][0] > 90:
+            recent.popleft()
+        while len(recent) > 5:
+            recent.popleft()
+        if len(recent) >= 3 and len({item[1] for item in list(recent)[-3:]}) == 1:
+            return "ارسال پیام تکراری"
+    return None
+
+async def apply_tabchi_action(chat, msg, user, reason: str, mode: str, bot) -> None:
+    """Apply the configured anti-tabchi action."""
+    try:
+        await msg.delete()
+        with db() as conn:
+            conn.execute("UPDATE activity SET deleted=deleted+1 WHERE chat_id=?", (chat.id,))
+            conn.commit()
+    except TelegramError as exc:
+        LOG.warning("Could not delete suspected tabchi message chat=%s user=%s: %s", chat.id, user.id, exc)
+        if mode == "delete":
+            return
+    if mode == "delete":
+        return
+    if mode == "mute":
+        until = datetime.now(timezone.utc) + timedelta(minutes=10)
+        await bot.restrict_chat_member(
+            chat.id, user.id,
+            permissions=ChatPermissions(can_send_messages=False, can_send_audios=False,
+                can_send_documents=False, can_send_photos=False, can_send_videos=False,
+                can_send_video_notes=False, can_send_voice_notes=False, can_send_polls=False,
+                can_send_other_messages=False, can_add_web_page_previews=False),
+            until_date=until,
+        )
+        return
+    if mode == "ban":
+        await bot.ban_chat_member(chat.id, user.id)
+        return
+    if mode == "warn":
+        count, kicked = await register_warning(chat.id, user, bot)
+        mention = user.mention_html()
+        notice = f"{mention} به دلیل {html.escape(reason)} اخطار گرفت. تعداد اخطار: <b>{count}</b>"
+        if kicked:
+            notice += "؛ به دلیل تکمیل اخطارها از گروه اخراج شد."
+        elif count >= WARNING_LIMIT:
+            notice += "؛ اخراج خودکار انجام نشد، دسترسی ربات را بررسی کنید."
+        await bot.send_message(chat.id, notice, parse_mode="HTML")
+
+
 async def cached_admin_ids(chat_id: int, bot) -> set[int]:
     now = time.monotonic()
     cached = ADMIN_CACHE.get(chat_id)
@@ -1973,6 +2042,16 @@ async def moderation_handler(update: Update, context: ContextTypes.DEFAULT_TYPE)
         if user.id in admin_ids:
             return
     text = msg.text or msg.caption or ""
+    if int(s.get("tabchi_enabled", 1) or 0):
+        try:
+            tabchi_reason = tabchi_detection_reason(msg, text, chat.id, user.id)
+            if tabchi_reason and (tabchi_reason != "آنتی‌بیولینک" or int(s.get("tabchi_antilink", 1) or 0)):
+                mode = s.get("tabchi_mode", "mute")
+                await apply_tabchi_action(chat, msg, user, tabchi_reason, mode, context.bot)
+                LOG.info("Anti-tabchi matched chat=%s user=%s reason=%s mode=%s", chat.id, user.id, tabchi_reason, mode)
+                return
+        except TelegramError as exc:
+            LOG.warning("Anti-tabchi action failed chat=%s user=%s: %s", chat.id, user.id, exc)
     key = (chat.id,user.id)
     now = time.monotonic()
     q = USER_ACTIVITY[key]
