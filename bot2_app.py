@@ -524,35 +524,35 @@ def advanced_settings_keyboard(page: int = 1) -> InlineKeyboardMarkup:
     items = ADVANCED_PAGE_ONE if page == 1 else ADVANCED_PAGE_TWO
     rows = []
     if page == 1:
-        rows.append([InlineKeyboardButton(fancy_button_label("🔵 🟢 • ضدربات"), callback_data="panel:advanced_item_1_antibot")])
+        rows.append([InlineKeyboardButton(fancy_button_label("🌟 • ضدربات"), callback_data="panel:advanced_item_1_antibot")])
         rows.extend([
-            [InlineKeyboardButton(fancy_button_label("🔵 🟢 • ضدتجسسی"), callback_data="panel:advanced_item_1_antispy"),
-             InlineKeyboardButton(fancy_button_label("🔵 🟢 • ضدخیانت"), callback_data="panel:advanced_item_1_anticheat")],
-            [InlineKeyboardButton(fancy_button_label("🔵 🟢 • قفل خودکار"), callback_data="panel:advanced_item_1_auto_lock"),
-             InlineKeyboardButton(fancy_button_label("🔵 🟢 • پاکسازی"), callback_data="panel:advanced_item_1_cleanup")],
-            [InlineKeyboardButton(fancy_button_label("🔵 🟢 • ضد ممبر دزدی"), callback_data="panel:advanced_item_1_anti_member_theft")],
-            [InlineKeyboardButton(fancy_button_label("🔵 🟢 • سامانه پیامکی"), callback_data="panel:advanced_item_1_sms_system")],
+            [InlineKeyboardButton(fancy_button_label("🌟 • ضدتجسسی"), callback_data="panel:advanced_item_1_antispy"),
+             InlineKeyboardButton(fancy_button_label("🌟 • ضدخیانت"), callback_data="panel:advanced_item_1_anticheat")],
+            [InlineKeyboardButton(fancy_button_label("🌟 • قفل خودکار"), callback_data="panel:advanced_item_1_auto_lock"),
+             InlineKeyboardButton(fancy_button_label("🌟 • پاکسازی"), callback_data="panel:advanced_item_1_cleanup")],
+            [InlineKeyboardButton(fancy_button_label("🌟 • ضد ممبر دزدی"), callback_data="panel:advanced_item_1_anti_member_theft")],
+            [InlineKeyboardButton(fancy_button_label("🌟 • سامانه پیامکی"), callback_data="panel:advanced_item_1_sms_system")],
             [InlineKeyboardButton(fancy_button_label("🌟 • خوشامدگویی"), callback_data="panel:advanced_item_1_welcome")],
-            [InlineKeyboardButton(fancy_button_label("🔵 🟢 • عضویت اجباری"), callback_data="panel:advanced_item_1_mandatory_membership"),
-             InlineKeyboardButton(fancy_button_label("🔵 🟢 • افزودن اجباری"), callback_data="panel:advanced_item_1_mandatory_add")],
-            [InlineKeyboardButton(fancy_button_label("🔵 🟢 • پیام طولانی (اسپم)"), callback_data="panel:advanced_item_1_long_message"),
-             InlineKeyboardButton(fancy_button_label("🔵 🟢 • پیام رگباری (فلود)"), callback_data="panel:advanced_item_1_flood")],
+            [InlineKeyboardButton(fancy_button_label("🌟 • عضویت اجباری"), callback_data="panel:advanced_item_1_mandatory_membership"),
+             InlineKeyboardButton(fancy_button_label("🌟 • افزودن اجباری"), callback_data="panel:advanced_item_1_mandatory_add")],
+            [InlineKeyboardButton(fancy_button_label("🌟 • پیام طولانی (اسپم)"), callback_data="panel:advanced_item_1_long_message"),
+             InlineKeyboardButton(fancy_button_label("🌟 • پیام رگباری (فلود)"), callback_data="panel:advanced_item_1_flood")],
             [InlineKeyboardButton(fancy_button_label("بخش بعدی • →"), callback_data="panel:advanced_settings_2")],
         ])
     else:
         rows.extend([
-            [InlineKeyboardButton(fancy_button_label("🔴 متن موقت"), callback_data="panel:advanced_item_2_temporary_text"),
-             InlineKeyboardButton(fancy_button_label("🔴 رسانه موقت"), callback_data="panel:advanced_item_2_temporary_media")],
-            [InlineKeyboardButton(fancy_button_label("🔴 لیمیت پیام"), callback_data="panel:advanced_item_2_message_limit"),
-             InlineKeyboardButton(fancy_button_label("🔴 واکنش دستور"), callback_data="panel:advanced_item_2_command_reaction")],
-            [InlineKeyboardButton(fancy_button_label("🔴 فیلتر کلمات"), callback_data="panel:advanced_item_2_word_filter"),
-             InlineKeyboardButton(fancy_button_label("🔴 ترفیع خودکار"), callback_data="panel:advanced_item_2_auto_promote")],
-            [InlineKeyboardButton(fancy_button_label("🔴 تنظیمات سرویس تلگرام"), callback_data="panel:advanced_item_2_telegram_service")],
-            [InlineKeyboardButton(fancy_button_label("🔴 دسترسی ویژه"), callback_data="panel:advanced_item_2_special_access")],
-            [InlineKeyboardButton(fancy_button_label("🔴 دسترسی مدیران"), callback_data="panel:advanced_item_2_manager_access"),
-             InlineKeyboardButton(fancy_button_label("🔴 دسترسی گروه"), callback_data="panel:advanced_item_2_group_access")],
-            [InlineKeyboardButton(fancy_button_label("🔴 گزارش فعالیت"), callback_data="panel:advanced_item_2_activity_report"),
-             InlineKeyboardButton(fancy_button_label("🔴 گزارش حذف"), callback_data="panel:advanced_item_2_deletion_report")],
+            [InlineKeyboardButton(fancy_button_label("🌟 • متن موقت"), callback_data="panel:advanced_item_2_temporary_text"),
+             InlineKeyboardButton(fancy_button_label("🌟 • رسانه موقت"), callback_data="panel:advanced_item_2_temporary_media")],
+            [InlineKeyboardButton(fancy_button_label("🌟 • لیمیت پیام"), callback_data="panel:advanced_item_2_message_limit"),
+             InlineKeyboardButton(fancy_button_label("🌟 • واکنش دستور"), callback_data="panel:advanced_item_2_command_reaction")],
+            [InlineKeyboardButton(fancy_button_label("🌟 • فیلتر کلمات"), callback_data="panel:advanced_item_2_word_filter"),
+             InlineKeyboardButton(fancy_button_label("🌟 • ترفیع خودکار"), callback_data="panel:advanced_item_2_auto_promote")],
+            [InlineKeyboardButton(fancy_button_label("🌟 • تنظیمات سرویس تلگرام"), callback_data="panel:advanced_item_2_telegram_service")],
+            [InlineKeyboardButton(fancy_button_label("🌟 • دسترسی ویژه"), callback_data="panel:advanced_item_2_special_access")],
+            [InlineKeyboardButton(fancy_button_label("🌟 • دسترسی مدیران"), callback_data="panel:advanced_item_2_manager_access"),
+             InlineKeyboardButton(fancy_button_label("🌟 • دسترسی گروه"), callback_data="panel:advanced_item_2_group_access")],
+            [InlineKeyboardButton(fancy_button_label("🌟 • گزارش فعالیت"), callback_data="panel:advanced_item_2_activity_report"),
+             InlineKeyboardButton(fancy_button_label("🌟 • گزارش حذف"), callback_data="panel:advanced_item_2_deletion_report")],
             [InlineKeyboardButton(fancy_button_label("• بخش قبلی ←"), callback_data="panel:advanced_settings")],
         ])
     rows.append([InlineKeyboardButton(fancy_button_label("⏪"), callback_data="panel:settings")])
