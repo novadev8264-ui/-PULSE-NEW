@@ -29,7 +29,7 @@ from telegram.constants import ChatMemberStatus, ChatType
 from telegram.error import BadRequest, Forbidden, TelegramError
 from telegram.ext import (
     Application, ApplicationHandlerStop, CallbackQueryHandler, CommandHandler, ContextTypes,
-    MessageHandler, filters,
+    MessageHandler, ChatMemberHandler, filters,
 )
 
 OWNER_ID = int(os.getenv("BOT2_OWNER_ID") or os.getenv("OWNER_ID") or "7361198009")
@@ -321,6 +321,10 @@ def init_db() -> None:
             except sqlite3.OperationalError:
                 pass
         for field, definition in (
+            ("anticheat_enabled", "INTEGER NOT NULL DEFAULT 0"),
+            ("anticheat_window", "INTEGER NOT NULL DEFAULT 2"),
+            ("anticheat_count", "INTEGER NOT NULL DEFAULT 3"),
+            ("anticheat_mode", "TEXT NOT NULL DEFAULT 'ban'"),
             ("tabchi_enabled", "INTEGER NOT NULL DEFAULT 1"),
             ("tabchi_antilink", "INTEGER NOT NULL DEFAULT 1"),
             ("tabchi_ban_enabled", "INTEGER NOT NULL DEFAULT 1"),
@@ -335,6 +339,13 @@ def init_db() -> None:
                 c.execute(f"ALTER TABLE group_settings ADD COLUMN {field} INTEGER NOT NULL DEFAULT {1 if field == 'lock_link_action' else 0}")
             except sqlite3.OperationalError:
                 pass
+        c.execute("""CREATE TABLE IF NOT EXISTS anticheat_events(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            chat_id INTEGER NOT NULL, actor_id INTEGER NOT NULL,
+            target_id INTEGER NOT NULL, action TEXT NOT NULL,
+            event_at REAL NOT NULL
+        )""")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_anticheat_events ON anticheat_events(chat_id,actor_id,event_at)")
         # Preserve the old binary link/forward settings as the delete-message action.
         c.execute("UPDATE group_settings SET lock_link_action=1 WHERE lock_links=1 AND lock_link_action=0")
         c.execute("UPDATE group_settings SET lock_links=1 WHERE lock_link_action=1")
@@ -687,25 +698,38 @@ def tabchi_mode_keyboard(current_mode: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(rows)
 
 
-def anticheat_settings_keyboard() -> InlineKeyboardMarkup:
+ANTICHEAT_MODES = {"ban": "مسدود", "mute": "سکوت", "demote": "عزل"}
+
+def anticheat_settings_keyboard(current: dict) -> InlineKeyboardMarkup:
+    enabled = int(current.get("anticheat_enabled", 0) or 0)
+    window = max(1, min(30, int(current.get("anticheat_window", 2) or 2)))
+    count = max(1, min(50, int(current.get("anticheat_count", 3) or 3)))
+    mode = current.get("anticheat_mode", "ban")
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton(fancy_button_label("🟢 • وضعیت ضدخیانت فعال"), callback_data="ui:anticheat:status")],
+        [InlineKeyboardButton(fancy_button_label(f"{'🟢' if enabled else '🔴'} • وضعیت ضدخیانت : {'فعال' if enabled else 'غیرفعال'}"), callback_data="ui:anticheat:status")],
         [InlineKeyboardButton(fancy_button_label("🟢 • زمان بررسی خیانت"), callback_data="ui:anticheat:time")],
         [InlineKeyboardButton("⏪", callback_data="ui:anticheat:time:down"),
          InlineKeyboardButton("‹", callback_data="ui:anticheat:time:prev"),
-         InlineKeyboardButton("| 2 |", callback_data="ui:anticheat:time:value"),
+         InlineKeyboardButton(f"| {window} دقیقه |", callback_data="ui:anticheat:time:value"),
          InlineKeyboardButton("›", callback_data="ui:anticheat:time:next"),
          InlineKeyboardButton("⏩", callback_data="ui:anticheat:time:up")],
         [InlineKeyboardButton(fancy_button_label("🟢 • تعداد ضدخیانت"), callback_data="ui:anticheat:count")],
         [InlineKeyboardButton("⏪", callback_data="ui:anticheat:count:down"),
          InlineKeyboardButton("‹", callback_data="ui:anticheat:count:prev"),
-         InlineKeyboardButton("| 3 |", callback_data="ui:anticheat:count:value"),
+         InlineKeyboardButton(f"| {count} بار |", callback_data="ui:anticheat:count:value"),
          InlineKeyboardButton("›", callback_data="ui:anticheat:count:next"),
          InlineKeyboardButton("⏩", callback_data="ui:anticheat:count:up")],
-        [InlineKeyboardButton(fancy_button_label("🟢 • عزل"), callback_data="ui:anticheat:isolation"),
-         InlineKeyboardButton(fancy_button_label("🔵 • حالت ضدخیانت"), callback_data="ui:anticheat:mode")],
+        [InlineKeyboardButton(fancy_button_label(f"🔵 • حالت ضدخیانت : {ANTICHEAT_MODES.get(mode, 'مسدود')}"), callback_data="ui:anticheat:mode")],
         [InlineKeyboardButton(fancy_button_label("⬅️"), callback_data="panel:advanced_settings")],
     ])
+
+def anticheat_mode_keyboard(current_mode: str) -> InlineKeyboardMarkup:
+    rows = []
+    for key, label in ANTICHEAT_MODES.items():
+        marker = "🟢" if key == current_mode else "⚪"
+        rows.append([InlineKeyboardButton(fancy_button_label(f"{marker} • {label}"), callback_data=f"ui:anticheat:setmode:{key}")])
+    rows.append([InlineKeyboardButton(fancy_button_label("⬅️ بازگشت"), callback_data="ui:anticheat:back")])
+    return InlineKeyboardMarkup(rows)
 
 
 def admin_permission_line(member) -> str:
@@ -1176,7 +1200,7 @@ async def show_panel(update: Update, context: ContextTypes.DEFAULT_TYPE, section
         markup = tabchi_settings_keyboard(s)
     elif section == "advanced_item_1_anticheat":
         text = panel_header("ضدخیانت", update, "بخش موردنظر را انتخاب نمایید.")
-        markup = anticheat_settings_keyboard()
+        markup = anticheat_settings_keyboard(s)
     elif section.startswith("advanced_item_"):
         item_ref = section[len("advanced_item_"):]
         page_text, slug = item_ref.split("_", 1)
@@ -1389,6 +1413,59 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             await q.edit_message_text(panel_header("ضدتبچی", Update(update.update_id, callback_query=q), "بخش موردنظر را انتخاب نمایید."), reply_markup=tabchi_settings_keyboard(s), parse_mode="HTML")
         elif action == "ban_panel":
             await q.answer("پنل ممنوعیت هنوز تنظیم عملیاتی جداگانه ندارد.", show_alert=True)
+        return
+    if data.startswith("ui:anticheat:"):
+        chat = q.message.chat if q.message else None
+        if not chat or chat.type not in (ChatType.GROUP, ChatType.SUPERGROUP):
+            await q.answer("این تنظیم فقط داخل گروه قابل استفاده است.", show_alert=True)
+            return
+        if not await is_group_installed(chat.id):
+            await q.answer("ابتدا نصب گروه را فعال کن.", show_alert=True)
+            return
+        try:
+            actor_member = await context.bot.get_chat_member(chat.id, q.from_user.id)
+            admin_ok = actor_member.status in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.OWNER) or is_owner(q.from_user.id)
+        except TelegramError:
+            admin_ok = False
+        if not admin_ok:
+            await q.answer("فقط مدیران گروه می‌توانند این تنظیم را تغییر دهند.", show_alert=True)
+            return
+        s = settings(chat.id)
+        parts = data.split(":")
+        action = parts[2] if len(parts) > 2 else ""
+        field = None
+        if action == "status":
+            value = 0 if int(s.get("anticheat_enabled", 0) or 0) else 1
+            field = "anticheat_enabled"
+            answer = "ضدخیانت " + ("فعال شد." if value else "غیرفعال شد.")
+        elif action in ("time", "count") and len(parts) == 4 and parts[3] in ("down", "prev", "value", "next", "up"):
+            field = "anticheat_window" if action == "time" else "anticheat_count"
+            current = int(s.get(field, 2 if action == "time" else 3) or (2 if action == "time" else 3))
+            step = {"down": -5, "prev": -1, "value": 0, "next": 1, "up": 5}[parts[3]]
+            maximum = 30 if action == "time" else 50
+            value = max(1, min(maximum, current + step))
+            answer = ("زمان بررسی: " + str(value) + " دقیقه") if action == "time" else ("تعداد تخلف: " + str(value))
+        elif action in ("mode", "isolation"):
+            await q.edit_message_text(
+                panel_header("حالت ضدخیانت", Update(update.update_id, callback_query=q), "عملکرد ربات پس از رسیدن مدیر متخلف به حد تعیین‌شده را انتخاب کن."),
+                reply_markup=anticheat_mode_keyboard(s.get("anticheat_mode", "ban")), parse_mode="HTML")
+            return
+        elif action == "setmode" and len(parts) == 4 and parts[3] in ANTICHEAT_MODES:
+            field = "anticheat_mode"
+            value = parts[3]
+            answer = "حالت «" + ANTICHEAT_MODES[value] + "» ذخیره شد."
+        elif action == "back":
+            await q.edit_message_text(panel_header("ضدخیانت", Update(update.update_id, callback_query=q), "تنظیمات با موفقیت ذخیره شد."),
+                                      reply_markup=anticheat_settings_keyboard(s), parse_mode="HTML")
+            return
+        else:
+            await q.answer("گزینه ضدخیانت نامعتبر است.", show_alert=True)
+            return
+        with db() as conn:
+            conn.execute(f"UPDATE group_settings SET {field}=?,updated_at=CURRENT_TIMESTAMP WHERE chat_id=?", (value, chat.id))
+            conn.commit()
+        await q.answer(answer)
+        await q.edit_message_reply_markup(reply_markup=anticheat_settings_keyboard(settings(chat.id)))
         return
     if data.startswith("ui:"):
         return
@@ -2258,6 +2335,122 @@ async def text_command_alias(update: Update, context: ContextTypes.DEFAULT_TYPE)
         await callback(update, context)
 
 
+
+
+async def anticheat_member_update(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Count admin kick/ban/restrict actions and apply the configured response."""
+    change = update.chat_member
+    if not change:
+        return
+    chat = change.chat
+    if chat.type not in (ChatType.GROUP, ChatType.SUPERGROUP):
+        return
+    conf = settings(chat.id)
+    if not int(conf.get("anticheat_enabled", 0) or 0):
+        return
+    actor = change.from_user
+    target = change.new_chat_member.user
+    if not actor or actor.id in (context.bot.id, OWNER_ID) or target.id == actor.id:
+        return
+    old_status = change.old_chat_member.status
+    new_status = change.new_chat_member.status
+    action = None
+    if new_status == ChatMemberStatus.BANNED and old_status != ChatMemberStatus.BANNED:
+        action = "ban"
+    elif new_status == ChatMemberStatus.RESTRICTED and old_status != ChatMemberStatus.RESTRICTED:
+        action = "restrict"
+    if not action:
+        return
+    try:
+        actor_status = await context.bot.get_chat_member(chat.id, actor.id)
+        if actor_status.status not in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.OWNER):
+            return
+        owner_member = next((m for m in await context.bot.get_chat_administrators(chat.id)
+                             if m.status == ChatMemberStatus.OWNER), None)
+    except TelegramError as exc:
+        LOG.warning("Anticheat could not verify actor/owner in %s: %s", chat.id, exc)
+        return
+    if not owner_member or actor.id == owner_member.user.id:
+        return
+    now = time.time()
+    window_seconds = max(1, int(conf.get("anticheat_window", 2) or 2)) * 60
+    threshold = max(1, int(conf.get("anticheat_count", 3) or 3))
+    with db() as conn:
+        conn.execute("DELETE FROM anticheat_events WHERE event_at < ?", (now - 86400,))
+        conn.execute(
+            "INSERT INTO anticheat_events(chat_id,actor_id,target_id,action,event_at) VALUES(?,?,?,?,?)",
+            (chat.id, actor.id, target.id, action, now))
+        row = conn.execute(
+            "SELECT COUNT(*) AS n FROM anticheat_events WHERE chat_id=? AND actor_id=? AND event_at>=?",
+            (chat.id, actor.id, now - window_seconds)).fetchone()
+        count = int(row["n"])
+        if count < threshold:
+            conn.commit()
+            return
+        # Clear this actor's rolling window before taking action to avoid repeated triggers.
+        conn.execute("DELETE FROM anticheat_events WHERE chat_id=? AND actor_id=?", (chat.id, actor.id))
+        conn.commit()
+    mode = conf.get("anticheat_mode", "ban")
+    result = "ناموفق"
+    try:
+        bot_member = await context.bot.get_chat_member(chat.id, context.bot.id)
+        if mode == "ban":
+            if not getattr(bot_member, "can_restrict_members", False):
+                raise RuntimeError("ربات مجوز مسدودکردن اعضا ندارد.")
+            await context.bot.ban_chat_member(chat.id, actor.id)
+            result = "مدیر متخلف از گروه مسدود شد."
+        else:
+            if not getattr(bot_member, "can_promote_members", False):
+                raise RuntimeError("ربات مجوز تغییر دسترسی مدیران را ندارد.")
+            await context.bot.promote_chat_member(
+                chat.id, actor.id,
+                can_manage_chat=False, can_delete_messages=False,
+                can_manage_video_chats=False, can_restrict_members=False,
+                can_promote_members=False, can_change_info=False,
+                can_invite_users=False, can_post_stories=False,
+                can_edit_stories=False, can_delete_stories=False,
+                can_post_messages=False, can_edit_messages=False,
+                can_pin_messages=False, can_manage_topics=False,
+                can_post_polls=False,
+            )
+            if mode == "mute":
+                if not getattr(bot_member, "can_restrict_members", False):
+                    raise RuntimeError("مدیر عزل شد، اما ربات مجوز سکوت‌کردن او را ندارد.")
+                await context.bot.restrict_chat_member(
+                    chat.id, actor.id,
+                    permissions=ChatPermissions(
+                        can_send_messages=False, can_send_audios=False,
+                        can_send_documents=False, can_send_photos=False,
+                        can_send_videos=False, can_send_video_notes=False,
+                        can_send_voice_notes=False, can_send_polls=False,
+                        can_send_other_messages=False, can_add_web_page_previews=False,
+                    ))
+                result = "مدیر از مدیریت عزل و در گروه سکوت شد."
+            else:
+                result = "تمام دسترسی‌های مدیریتی مدیر گرفته شد."
+    except (TelegramError, RuntimeError) as exc:
+        result = "اقدام خودکار انجام نشد: " + str(exc)
+        LOG.warning("Anticheat action failed chat=%s actor=%s mode=%s: %s", chat.id, actor.id, mode, exc)
+    owner_link = f'<a href="tg://user?id={owner_member.user.id}">{html.escape(owner_member.user.full_name or "مالک گروه")}</a>'
+    actor_link = f'<a href="tg://user?id={actor.id}">{html.escape(actor.full_name or "مدیر")}</a>'
+    report = (
+        "⚠️ <b>گزارش ضدخیانت PULSE</b>\n"
+        f"گروه: {html.escape(chat.title or str(chat.id))}\n"
+        f"مالک: {owner_link}\n"
+        f"مدیر متخلف: {actor_link}\n"
+        f"تعداد اقدامات در {window_seconds // 60} دقیقه: {count} از {threshold}\n"
+        f"عملکرد انتخاب‌شده: {ANTICHEAT_MODES.get(mode, mode)}\n"
+        f"نتیجه: {html.escape(result)}"
+    )
+    try:
+        await context.bot.send_message(owner_member.user.id, report, parse_mode="HTML", disable_web_page_preview=True)
+    except TelegramError as exc:
+        LOG.warning("Anticheat could not DM group owner %s: %s", owner_member.user.id, exc)
+        try:
+            await context.bot.send_message(chat.id, report, parse_mode="HTML", disable_web_page_preview=True)
+        except TelegramError:
+            pass
+
 def register_handlers(application: Application) -> None:
     """Attach all group-management features to the one shared Telegram application."""
     init_db()
@@ -2274,6 +2467,7 @@ def register_handlers(application: Application) -> None:
         MessageHandler(filters.StatusUpdate.NEW_CHAT_MEMBERS, welcome_new_members),
         group=-1,
     )
+    application.add_handler(ChatMemberHandler(anticheat_member_update, ChatMemberHandler.CHAT_MEMBER), group=-1)
     handlers = [
         ("start", start), ("help", help_command), ("ping", ping), ("id", show_id), ("install", install_command), ("nickname", nickname_command),
         ("panel", panel), ("settings", settings_command), ("security", security_command),
