@@ -572,6 +572,25 @@ def cleanup_menu_keyboard() -> InlineKeyboardMarkup:
     ])
 
 
+def cleanup_group_messages_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(fancy_button_label("🟢 • پاکسازی کلی گروه"), callback_data="cleanup:group_messages:all")],
+        [InlineKeyboardButton(fancy_button_label("🟢 • پاکسازی متن"), callback_data="cleanup:group_messages:text")],
+        [InlineKeyboardButton(fancy_button_label("🔵 • پاکسازی موزیک"), callback_data="cleanup:group_messages:music"),
+         InlineKeyboardButton(fancy_button_label("🔵 • پاکسازی فوروارد"), callback_data="cleanup:group_messages:forward")],
+        [InlineKeyboardButton(fancy_button_label("🔵 • پاکسازی فیلم"), callback_data="cleanup:group_messages:video"),
+         InlineKeyboardButton(fancy_button_label("🔵 • پاکسازی عکس"), callback_data="cleanup:group_messages:photo")],
+        [InlineKeyboardButton(fancy_button_label("🔵 • پاکسازی استیکر"), callback_data="cleanup:group_messages:sticker"),
+         InlineKeyboardButton(fancy_button_label("🔵 • پاکسازی گیف"), callback_data="cleanup:group_messages:gif")],
+        [InlineKeyboardButton(fancy_button_label("🔵 • پاکسازی فایل"), callback_data="cleanup:group_messages:file"),
+         InlineKeyboardButton(fancy_button_label("🔵 • پاکسازی صدا"), callback_data="cleanup:group_messages:audio")],
+        [InlineKeyboardButton(fancy_button_label("🔵 • پاکسازی رسانه"), callback_data="cleanup:group_messages:media"),
+         InlineKeyboardButton(fancy_button_label("🔵 • پاکسازی سرویس"), callback_data="cleanup:group_messages:service")],
+        [InlineKeyboardButton(fancy_button_label("🟢 • دیگر پاکسازی ها"), callback_data="cleanup:group_messages:other")],
+        [InlineKeyboardButton(fancy_button_label("⬅️"), callback_data="cleanup:menu")],
+    ])
+
+
 def cleanup_auto_group_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
         [InlineKeyboardButton(fancy_button_label("🔴 • وضعیت پاکسازی | غیرفعال"), callback_data="cleanup:auto_group:status")],
@@ -1122,6 +1141,9 @@ async def show_panel(update: Update, context: ContextTypes.DEFAULT_TYPE, section
     elif section == "cleanup_auto_group":
         text = panel_header("پاکسازی خودکار گروه", update, "بخش مورد نظر را انتخاب نمایید.")
         markup = cleanup_auto_group_keyboard()
+    elif section == "cleanup_group_messages":
+        text = panel_header("پاکسازی پیام گروه", update, "بخش مورد نظر را انتخاب نمایید.")
+        markup = cleanup_group_messages_keyboard()
     elif section == "auto_lock_media":
         text = panel_header("قفل خودکار رسانه", update, "بخش مورد نظر خود را انتخاب نمایید.")
         markup = auto_lock_media_keyboard()
@@ -1267,6 +1289,9 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         elif action == "auto_group":
             fake = Update(update.update_id, callback_query=q)
             await show_panel(fake, context, "cleanup_auto_group")
+        elif action == "group_messages":
+            fake = Update(update.update_id, callback_query=q)
+            await show_panel(fake, context, "cleanup_group_messages")
         else:
             await q.answer("این دکمه‌ها فعلاً نمایشی هستند.")
         return
