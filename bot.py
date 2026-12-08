@@ -1,0 +1,37 @@
+"""Single entry point for the PULSE group-management bot."""
+import logging
+
+from telegram import Update
+from telegram.ext import Application, CommandHandler
+
+from pulse.config import Settings
+from pulse.health import start_health_server
+from pulse.handlers.admin import group_id_command
+from bot2_app import post_init as register_group_commands
+from bot2_app import register_handlers as register_group_handlers
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
+logger = logging.getLogger("PULSE")
+
+def main() -> None:
+    settings = Settings.from_env()
+    health_server = start_health_server(settings.port)
+    application = (
+        Application.builder()
+        .token(settings.bot_token)
+        .post_init(register_group_commands)
+        .build()
+    )
+    application.bot_data["settings"] = settings
+    # Exactly one Telegram Application and one polling loop use BOT_TOKEN.
+    register_group_handlers(application)
+    application.add_handler(CommandHandler("groupid", group_id_command))
+    logger.info("PULSE starting with group management only")
+    try:
+        application.run_polling(allowed_updates=Update.ALL_TYPES)
+    finally:
+        health_server.shutdown()
+        health_server.server_close()
+
+if __name__ == "__main__":
+    main()
