@@ -563,6 +563,28 @@ ADVANCED_ITEM_TITLES = {
     slug: title for title, slug in ADVANCED_PAGE_ONE + ADVANCED_PAGE_TWO
 }
 
+def cleanup_menu_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(fancy_button_label("🟢 • پاکسازی خودکار گروه"), callback_data="cleanup:auto_group")],
+        [InlineKeyboardButton(fancy_button_label("🟢 • پاکسازی پیام گروه"), callback_data="cleanup:group_messages")],
+        [InlineKeyboardButton(fancy_button_label("🟢 • پاکسازی پیام ربات"), callback_data="cleanup:bot_messages")],
+        [InlineKeyboardButton(fancy_button_label("⬅️"), callback_data="panel:advanced_settings")],
+    ])
+
+
+def cleanup_auto_group_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(fancy_button_label("🔴 • وضعیت پاکسازی | غیرفعال"), callback_data="cleanup:auto_group:status")],
+        [InlineKeyboardButton(fancy_button_label("🔵 • حالت پاکسازی | پیام کاربران"), callback_data="cleanup:auto_group:mode")],
+        [InlineKeyboardButton(fancy_button_label("🔵 • نوبت اول | --:--"), callback_data="cleanup:auto_group:slot:1")],
+        [InlineKeyboardButton(fancy_button_label("🔵 • نوبت دوم | --:--"), callback_data="cleanup:auto_group:slot:2")],
+        [InlineKeyboardButton(fancy_button_label("🔵 • نوبت سوم | --:--"), callback_data="cleanup:auto_group:slot:3")],
+        [InlineKeyboardButton(fancy_button_label("🔵 • نوبت چهارم | --:--"), callback_data="cleanup:auto_group:slot:4")],
+        [InlineKeyboardButton(fancy_button_label("🔵 • نوبت پنجم | --:--"), callback_data="cleanup:auto_group:slot:5")],
+        [InlineKeyboardButton(fancy_button_label("⬅️"), callback_data="cleanup:menu")],
+    ])
+
+
 def auto_lock_menu_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
         [InlineKeyboardButton(fancy_button_label("🔵 • قفل خودکار گروه"), callback_data="auto_lock:group")],
@@ -1094,6 +1116,12 @@ async def show_panel(update: Update, context: ContextTypes.DEFAULT_TYPE, section
     elif section == "auto_lock_group":
         text = panel_header("قفل خودکار گروه", update, "بخش مورد نظر خود را انتخاب نمایید.")
         markup = auto_lock_group_keyboard()
+    elif section == "advanced_item_1_cleanup":
+        text = panel_header("پاکسازی", update, "بخش مورد نظر را انتخاب نمایید.")
+        markup = cleanup_menu_keyboard()
+    elif section == "cleanup_auto_group":
+        text = panel_header("پاکسازی خودکار گروه", update, "بخش مورد نظر را انتخاب نمایید.")
+        markup = cleanup_auto_group_keyboard()
     elif section == "auto_lock_media":
         text = panel_header("قفل خودکار رسانه", update, "بخش مورد نظر خود را انتخاب نمایید.")
         markup = auto_lock_media_keyboard()
@@ -1230,6 +1258,17 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         return
     if data in ("panel:close", "help:close"):
         if q.message: await q.message.delete()
+        return
+    if data.startswith("cleanup:"):
+        action = data.split(":", 1)[1]
+        if action == "menu":
+            fake = Update(update.update_id, callback_query=q)
+            await show_panel(fake, context, "advanced_item_1_cleanup")
+        elif action == "auto_group":
+            fake = Update(update.update_id, callback_query=q)
+            await show_panel(fake, context, "cleanup_auto_group")
+        else:
+            await q.answer("این دکمه‌ها فعلاً نمایشی هستند.")
         return
     if data.startswith("auto_lock:"):
         action = data.split(":", 1)[1]
