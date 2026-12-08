@@ -320,6 +320,15 @@ def init_db() -> None:
                 c.execute(f"ALTER TABLE group_settings ADD COLUMN {field} INTEGER NOT NULL DEFAULT {default}")
             except sqlite3.OperationalError:
                 pass
+        for field, definition in (
+            ("tabchi_enabled", "INTEGER NOT NULL DEFAULT 1"),
+            ("tabchi_antilink", "INTEGER NOT NULL DEFAULT 1"),
+            ("tabchi_mode", "TEXT NOT NULL DEFAULT 'mute'"),
+        ):
+            try:
+                c.execute(f"ALTER TABLE group_settings ADD COLUMN {field} {definition}")
+            except sqlite3.OperationalError:
+                pass
         for field in LOCK_ACTION_FIELDS.values():
             try:
                 c.execute(f"ALTER TABLE group_settings ADD COLUMN {field} INTEGER NOT NULL DEFAULT {1 if field == 'lock_link_action' else 0}")
@@ -652,15 +661,28 @@ def auto_lock_media_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(rows)
 
 
-def tabchi_settings_keyboard() -> InlineKeyboardMarkup:
+TABCHI_MODES = {"mute": "سکوت", "warn": "اخطار", "ban": "مسدود", "delete": "حذف"}
+
+def tabchi_settings_keyboard(current: dict) -> InlineKeyboardMarkup:
+    enabled = int(current.get("tabchi_enabled", 1) or 0)
+    antilink = int(current.get("tabchi_antilink", 1) or 0)
+    mode = current.get("tabchi_mode", "mute")
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton(fancy_button_label("🟢 • وضعیت تبچی : فعال"), callback_data="ui:tabchi:status")],
-        [InlineKeyboardButton(fancy_button_label("🟢 • وضعیت ممنوعیت : فعال"), callback_data="ui:tabchi:ban")],
-        [InlineKeyboardButton(fancy_button_label("🟢 • آنتی بیولینک : فعال"), callback_data="ui:tabchi:antilink")],
-        [InlineKeyboardButton(fancy_button_label("🟣 • حالت تبچی | سکوت"), callback_data="ui:tabchi:mode")],
+        [InlineKeyboardButton(fancy_button_label(f"{'🟢' if enabled else '🔴'} • وضعیت تبچی : {'فعال' if enabled else 'غیرفعال'}"), callback_data="ui:tabchi:status")],
+        [InlineKeyboardButton(fancy_button_label(f"{'🟢' if enabled else '🔴'} • وضعیت ممنوعیت : {'فعال' if enabled else 'غیرفعال'}"), callback_data="ui:tabchi:ban")],
+        [InlineKeyboardButton(fancy_button_label(f"{'🟢' if antilink else '🔴'} • آنتی‌بیولینک : {'فعال' if antilink else 'غیرفعال'}"), callback_data="ui:tabchi:antilink")],
+        [InlineKeyboardButton(fancy_button_label(f"🟣 • حالت تبچی | {TABCHI_MODES.get(mode, 'سکوت')}"), callback_data="ui:tabchi:mode")],
         [InlineKeyboardButton(fancy_button_label("🟢 • پنل ممنوعیت"), callback_data="ui:tabchi:ban_panel")],
         [InlineKeyboardButton(fancy_button_label("⬅️"), callback_data="panel:advanced_settings")],
     ])
+
+def tabchi_mode_keyboard(current_mode: str) -> InlineKeyboardMarkup:
+    rows = []
+    for key, label in TABCHI_MODES.items():
+        marker = "🟢" if key == current_mode else "⚪"
+        rows.append([InlineKeyboardButton(fancy_button_label(f"{marker} • {label}"), callback_data=f"ui:tabchi:setmode:{key}")])
+    rows.append([InlineKeyboardButton(fancy_button_label("⬅️ بازگشت"), callback_data="ui:tabchi:back")])
+    return InlineKeyboardMarkup(rows)
 
 
 def anticheat_settings_keyboard() -> InlineKeyboardMarkup:
@@ -1149,7 +1171,7 @@ async def show_panel(update: Update, context: ContextTypes.DEFAULT_TYPE, section
         markup = auto_lock_media_keyboard()
     elif section == "advanced_item_1_tabchi":
         text = panel_header("ضدتبچی", update, "بخش موردنظر را انتخاب نمایید.")
-        markup = tabchi_settings_keyboard()
+        markup = tabchi_settings_keyboard(s)
     elif section == "advanced_item_1_anticheat":
         text = panel_header("ضدخیانت", update, "بخش موردنظر را انتخاب نمایید.")
         markup = anticheat_settings_keyboard()
@@ -1308,6 +1330,56 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             await show_panel(fake, context, "auto_lock_media")
         elif action.startswith("media:"):
             await q.answer("این دکمه‌ها فعلاً نمایشی هستند.")
+        return
+    if data.startswith("ui:tabchi:"):
+        chat = q.message.chat if q.message else None
+        if not chat or chat.type not in (ChatType.GROUP, ChatType.SUPERGROUP):
+            await q.answer("این تنظیم فقط داخل گروه قابل استفاده است.", show_alert=True)
+            return
+        if not await is_group_installed(chat.id):
+            await q.answer("ابتدا نصب گروه را فعال کن.", show_alert=True)
+            return
+        try:
+            member = await context.bot.get_chat_member(chat.id, q.from_user.id)
+            admin_ok = member.status in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.OWNER) or is_owner(q.from_user.id)
+        except TelegramError:
+            admin_ok = False
+        if not admin_ok:
+            await q.answer("فقط مدیران گروه می‌توانند این تنظیم را تغییر دهند.", show_alert=True)
+            return
+        s = settings(chat.id)
+        parts = data.split(":")
+        action = parts[2] if len(parts) > 2 else ""
+        if action in ("status", "ban"):
+            new_value = 0 if int(s.get("tabchi_enabled", 1) or 0) else 1
+            with db() as conn:
+                conn.execute("UPDATE group_settings SET tabchi_enabled=?,updated_at=CURRENT_TIMESTAMP WHERE chat_id=?", (new_value, chat.id))
+                conn.commit()
+            await q.answer("وضعیت ضدتبچی " + ("فعال شد." if new_value else "غیرفعال شد."))
+            await q.edit_message_reply_markup(reply_markup=tabchi_settings_keyboard(settings(chat.id)))
+        elif action == "antilink":
+            new_value = 0 if int(s.get("tabchi_antilink", 1) or 0) else 1
+            with db() as conn:
+                conn.execute("UPDATE group_settings SET tabchi_antilink=?,updated_at=CURRENT_TIMESTAMP WHERE chat_id=?", (new_value, chat.id))
+                conn.commit()
+            await q.answer("آنتی‌بیولینک " + ("فعال شد." if new_value else "غیرفعال شد."))
+            await q.edit_message_reply_markup(reply_markup=tabchi_settings_keyboard(settings(chat.id)))
+        elif action == "mode":
+            await q.edit_message_text(panel_header("انتخاب حالت ضدتبچی", Update(update.update_id, callback_query=q), "عملکرد ربات هنگام شناسایی تخلف را انتخاب کن."), reply_markup=tabchi_mode_keyboard(s.get("tabchi_mode", "mute")), parse_mode="HTML")
+        elif action == "setmode" and len(parts) == 4:
+            selected = parts[3]
+            if selected not in TABCHI_MODES:
+                await q.answer("حالت نامعتبر است.", show_alert=True)
+                return
+            with db() as conn:
+                conn.execute("UPDATE group_settings SET tabchi_mode=?,updated_at=CURRENT_TIMESTAMP WHERE chat_id=?", (selected, chat.id))
+                conn.commit()
+            await q.answer(f"حالت «{TABCHI_MODES[selected]}» ذخیره شد.")
+            await q.edit_message_text(panel_header("ضدتبچی", Update(update.update_id, callback_query=q), "تنظیمات با موفقیت ذخیره شد."), reply_markup=tabchi_settings_keyboard(settings(chat.id)), parse_mode="HTML")
+        elif action == "back":
+            await q.edit_message_text(panel_header("ضدتبچی", Update(update.update_id, callback_query=q), "بخش موردنظر را انتخاب نمایید."), reply_markup=tabchi_settings_keyboard(s), parse_mode="HTML")
+        elif action == "ban_panel":
+            await q.answer("پنل ممنوعیت هنوز تنظیم عملیاتی جداگانه ندارد.", show_alert=True)
         return
     if data.startswith("ui:"):
         return
