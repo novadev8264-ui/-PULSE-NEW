@@ -1285,7 +1285,7 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     if not q:
         return
     data = q.data or ""
-    if not data.startswith("install:plan:") and not data.startswith("ui:tabchi:"):
+    if not data.startswith("install:plan:") and not data.startswith("ui:tabchi:") and not data.startswith("ui:anticheat:"):
         await q.answer()
     if data.startswith("install:plan:"):
         chat = q.message.chat if q.message else None
@@ -1446,6 +1446,7 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             value = max(1, min(maximum, current + step))
             answer = ("زمان بررسی: " + str(value) + " دقیقه") if action == "time" else ("تعداد تخلف: " + str(value))
         elif action in ("mode", "isolation"):
+            await q.answer()
             await q.edit_message_text(
                 panel_header("حالت ضدخیانت", Update(update.update_id, callback_query=q), "عملکرد ربات پس از رسیدن مدیر متخلف به حد تعیین‌شده را انتخاب کن."),
                 reply_markup=anticheat_mode_keyboard(s.get("anticheat_mode", "ban")), parse_mode="HTML")
