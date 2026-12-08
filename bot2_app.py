@@ -499,6 +499,70 @@ def settings_submenu_keyboard() -> InlineKeyboardMarkup:
         InlineKeyboardButton(fancy_button_label("تایید و برگشت"), callback_data="panel:settings")
     ]])
 
+
+ADVANCED_PAGE_ONE = [
+    ("ضدربات", "antibot"), ("ضدتجسسی", "antispy"), ("ضدخیانت", "anticheat"),
+    ("قفل خودکار", "auto_lock"), ("پاکسازی", "cleanup"),
+    ("ضد ممبر دزدی", "anti_member_theft"), ("سامانه پیامکی", "sms_system"),
+    ("خوشامدگویی", "welcome"), ("عضویت اجباری", "mandatory_membership"),
+    ("افزودن اجباری", "mandatory_add"), ("پیام طولانی (اسپم)", "long_message"),
+    ("پیام رگباری (فلود)", "flood"),
+]
+
+ADVANCED_PAGE_TWO = [
+    ("متن موقت", "temporary_text"), ("رسانه موقت", "temporary_media"),
+    ("لیمیت پیام", "message_limit"), ("واکنش دستور", "command_reaction"),
+    ("فیلتر کلمات", "word_filter"), ("ترفیع خودکار", "auto_promote"),
+    ("تنظیمات سرویس تلگرام", "telegram_service"),
+    ("دسترسی ویژه", "special_access"), ("دسترسی مدیران", "manager_access"),
+    ("دسترسی گروه", "group_access"), ("گزارش فعالیت", "activity_report"),
+    ("گزارش حذف", "deletion_report"),
+]
+
+
+def advanced_settings_keyboard(page: int = 1) -> InlineKeyboardMarkup:
+    items = ADVANCED_PAGE_ONE if page == 1 else ADVANCED_PAGE_TWO
+    rows = []
+    if page == 1:
+        rows.append([InlineKeyboardButton(fancy_button_label("🔵 🟢 • ضدربات"), callback_data="panel:advanced_item_1_antibot")])
+        rows.extend([
+            [InlineKeyboardButton(fancy_button_label("🔵 🟢 • ضدتجسسی"), callback_data="panel:advanced_item_1_antispy"),
+             InlineKeyboardButton(fancy_button_label("🔵 🟢 • ضدخیانت"), callback_data="panel:advanced_item_1_anticheat")],
+            [InlineKeyboardButton(fancy_button_label("🔵 🟢 • قفل خودکار"), callback_data="panel:advanced_item_1_auto_lock"),
+             InlineKeyboardButton(fancy_button_label("🔵 🟢 • پاکسازی"), callback_data="panel:advanced_item_1_cleanup")],
+            [InlineKeyboardButton(fancy_button_label("🔵 🟢 • ضد ممبر دزدی"), callback_data="panel:advanced_item_1_anti_member_theft")],
+            [InlineKeyboardButton(fancy_button_label("🔵 🟢 • سامانه پیامکی"), callback_data="panel:advanced_item_1_sms_system")],
+            [InlineKeyboardButton(fancy_button_label("🔵 🟢 • خوشامدگویی"), callback_data="panel:advanced_item_1_welcome")],
+            [InlineKeyboardButton(fancy_button_label("🔵 🟢 • عضویت اجباری"), callback_data="panel:advanced_item_1_mandatory_membership"),
+             InlineKeyboardButton(fancy_button_label("🔵 🟢 • افزودن اجباری"), callback_data="panel:advanced_item_1_mandatory_add")],
+            [InlineKeyboardButton(fancy_button_label("🔵 🟢 • پیام طولانی (اسپم)"), callback_data="panel:advanced_item_1_long_message"),
+             InlineKeyboardButton(fancy_button_label("🔵 🟢 • پیام رگباری (فلود)"), callback_data="panel:advanced_item_1_flood")],
+            [InlineKeyboardButton(fancy_button_label("بخش بعدی • →"), callback_data="panel:advanced_settings_2")],
+        ])
+    else:
+        rows.extend([
+            [InlineKeyboardButton(fancy_button_label("🔴 متن موقت"), callback_data="panel:advanced_item_2_temporary_text"),
+             InlineKeyboardButton(fancy_button_label("🔴 رسانه موقت"), callback_data="panel:advanced_item_2_temporary_media")],
+            [InlineKeyboardButton(fancy_button_label("🔴 لیمیت پیام"), callback_data="panel:advanced_item_2_message_limit"),
+             InlineKeyboardButton(fancy_button_label("🔴 واکنش دستور"), callback_data="panel:advanced_item_2_command_reaction")],
+            [InlineKeyboardButton(fancy_button_label("🔴 فیلتر کلمات"), callback_data="panel:advanced_item_2_word_filter"),
+             InlineKeyboardButton(fancy_button_label("🔴 ترفیع خودکار"), callback_data="panel:advanced_item_2_auto_promote")],
+            [InlineKeyboardButton(fancy_button_label("🔴 تنظیمات سرویس تلگرام"), callback_data="panel:advanced_item_2_telegram_service")],
+            [InlineKeyboardButton(fancy_button_label("🔴 دسترسی ویژه"), callback_data="panel:advanced_item_2_special_access")],
+            [InlineKeyboardButton(fancy_button_label("🔴 دسترسی مدیران"), callback_data="panel:advanced_item_2_manager_access"),
+             InlineKeyboardButton(fancy_button_label("🔴 دسترسی گروه"), callback_data="panel:advanced_item_2_group_access")],
+            [InlineKeyboardButton(fancy_button_label("🔴 گزارش فعالیت"), callback_data="panel:advanced_item_2_activity_report"),
+             InlineKeyboardButton(fancy_button_label("🔴 گزارش حذف"), callback_data="panel:advanced_item_2_deletion_report")],
+            [InlineKeyboardButton(fancy_button_label("• بخش قبلی ←"), callback_data="panel:advanced_settings")],
+        ])
+    rows.append([InlineKeyboardButton(fancy_button_label("⏪"), callback_data="panel:settings")])
+    return InlineKeyboardMarkup(rows)
+
+
+ADVANCED_ITEM_TITLES = {
+    slug: title for title, slug in ADVANCED_PAGE_ONE + ADVANCED_PAGE_TWO
+}
+
 def admin_permission_line(member) -> str:
     user = member.user
     name = html.escape(user.full_name or str(user.id))
@@ -937,17 +1001,21 @@ async def show_panel(update: Update, context: ContextTypes.DEFAULT_TYPE, section
         page = 1 if section == "locks" else int(section.rsplit("_", 1)[1])
         text = panel_header(f"قفل ها | صفحه {page} از ۵", update, "برای انتخاب عملکرد هر قفل، دکمه آن را بزن.")
         markup = lock_page_keyboard(page, s)
-    elif section in ("group_locks", "advanced_settings"):
-        titles = {
-            "group_locks": "قفل های گروه",
-            "advanced_settings": "تنظیمات پیشرفته",
-        }
-        hints = {
-            "group_locks": "این بخش جدا از قفل‌های پیام هنوز تنظیمات عملیاتی تعریف‌شده‌ای ندارد.",
-            "advanced_settings": "گزینه‌های این بخش هنوز تعریف نشده‌اند و فعلاً تنظیمی در این صفحه تغییر نمی‌کند.",
-        }
-        text = panel_header(titles[section], update, hints[section])
+    elif section == "group_locks":
+        text = panel_header("قفل های گروه", update, "این بخش جدا از قفل‌های پیام هنوز تنظیمات عملیاتی تعریف‌شده‌ای ندارد.")
         markup = settings_submenu_keyboard()
+    elif section in ("advanced_settings", "advanced_settings_2"):
+        page = 1 if section == "advanced_settings" else 2
+        text = panel_header("تنظیمات پیشرفته", update, f"بخش موردنظر را انتخاب نمایید • صفحه {page} از ۲")
+        markup = advanced_settings_keyboard(page)
+    elif section.startswith("advanced_item_"):
+        parts = section.split("_", 4)
+        page = 2 if len(parts) > 3 and parts[2] == "2" else 1
+        slug = parts[3] if len(parts) > 3 else ""
+        title = ADVANCED_ITEM_TITLES.get(slug, "تنظیمات")
+        text = panel_header(title, update, "صفحه این گزینه آماده است؛ جزئیات و عملکرد آن را در مرحله بعد طبق توضیحات شما پیاده‌سازی می‌کنیم.")
+        back = "panel:advanced_settings_2" if page == 2 else "panel:advanced_settings"
+        markup = panel_footer([[InlineKeyboardButton(fancy_button_label("بازگشت"), callback_data=back)]])
     elif section == "core_permissions":
         if chat.type in (ChatType.GROUP, ChatType.SUPERGROUP):
             try:
