@@ -1009,9 +1009,9 @@ async def show_panel(update: Update, context: ContextTypes.DEFAULT_TYPE, section
         text = panel_header("تنظیمات پیشرفته", update, f"بخش موردنظر را انتخاب نمایید • صفحه {page} از ۲")
         markup = advanced_settings_keyboard(page)
     elif section.startswith("advanced_item_"):
-        parts = section.split("_", 4)
-        page = 2 if len(parts) > 3 and parts[2] == "2" else 1
-        slug = parts[3] if len(parts) > 3 else ""
+        item_ref = section[len("advanced_item_"):]
+        page_text, slug = item_ref.split("_", 1)
+        page = 2 if page_text == "2" else 1
         title = ADVANCED_ITEM_TITLES.get(slug, "تنظیمات")
         text = panel_header(title, update, "صفحه این گزینه آماده است؛ جزئیات و عملکرد آن را در مرحله بعد طبق توضیحات شما پیاده‌سازی می‌کنیم.")
         back = "panel:advanced_settings_2" if page == 2 else "panel:advanced_settings"
