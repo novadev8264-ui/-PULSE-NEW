@@ -1438,6 +1438,11 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             value = 0 if int(s.get("anticheat_enabled", 0) or 0) else 1
             field = "anticheat_enabled"
             answer = "ضدخیانت " + ("فعال شد." if value else "غیرفعال شد.")
+        elif action in ("time", "count") and len(parts) == 3:
+            current_value = int(s.get("anticheat_window" if action == "time" else "anticheat_count", 2 if action == "time" else 3) or (2 if action == "time" else 3))
+            label = "دقیقه" if action == "time" else "بار"
+            await q.answer(f"مقدار فعلی: {current_value} {label}")
+            return
         elif action in ("time", "count") and len(parts) == 4 and parts[3] in ("down", "prev", "value", "next", "up"):
             field = "anticheat_window" if action == "time" else "anticheat_count"
             current = int(s.get(field, 2 if action == "time" else 3) or (2 if action == "time" else 3))
