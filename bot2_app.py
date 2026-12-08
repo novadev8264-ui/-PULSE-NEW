@@ -583,6 +583,34 @@ def auto_lock_group_keyboard() -> InlineKeyboardMarkup:
     ])
 
 
+def auto_lock_media_keyboard() -> InlineKeyboardMarkup:
+    media_items = [
+        ("استیکر متحرک", "animated_sticker"), ("استیکر", "sticker"),
+        ("موزیک", "music"), ("صدا", "voice"),
+        ("فیلم", "video"), ("سلفی", "selfie"),
+        ("عکس", "photo"), ("گیف", "gif"),
+    ]
+    rows = [
+        [InlineKeyboardButton(fancy_button_label("🔴 • وضعیت قفل خودکار رسانه | غیرفعال"),
+                              callback_data="auto_lock:media:status")],
+        [InlineKeyboardButton(fancy_button_label("🟢 • از ساعت --:-- تا ساعت --:--"),
+                              callback_data="auto_lock:media:time")],
+    ]
+    for i in range(0, len(media_items), 2):
+        rows.append([
+            InlineKeyboardButton(fancy_button_label(f"🔴 • {media_items[i][0]}"),
+                                 callback_data=f"auto_lock:media:item:{media_items[i][1]}"),
+            InlineKeyboardButton(fancy_button_label(f"🔴 • {media_items[i+1][0]}"),
+                                 callback_data=f"auto_lock:media:item:{media_items[i+1][1]}"),
+        ])
+    rows.extend([
+        [InlineKeyboardButton(fancy_button_label("🟢 • تنظیم ساعت قفل خودکار رسانه"),
+                              callback_data="auto_lock:media:set_time")],
+        [InlineKeyboardButton(fancy_button_label("⬅️"), callback_data="auto_lock:menu")],
+    ])
+    return InlineKeyboardMarkup(rows)
+
+
 def tabchi_settings_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
         [InlineKeyboardButton(fancy_button_label("🟢 • وضعیت تبچی : فعال"), callback_data="ui:tabchi:status")],
@@ -1066,6 +1094,9 @@ async def show_panel(update: Update, context: ContextTypes.DEFAULT_TYPE, section
     elif section == "auto_lock_group":
         text = panel_header("قفل خودکار گروه", update, "بخش مورد نظر خود را انتخاب نمایید.")
         markup = auto_lock_group_keyboard()
+    elif section == "auto_lock_media":
+        text = panel_header("قفل خودکار رسانه", update, "بخش مورد نظر خود را انتخاب نمایید.")
+        markup = auto_lock_media_keyboard()
     elif section == "advanced_item_1_tabchi":
         text = panel_header("ضدتبچی", update, "بخش موردنظر را انتخاب نمایید.")
         markup = tabchi_settings_keyboard()
@@ -1208,6 +1239,11 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         elif action == "group":
             fake = Update(update.update_id, callback_query=q)
             await show_panel(fake, context, "auto_lock_group")
+        elif action == "media":
+            fake = Update(update.update_id, callback_query=q)
+            await show_panel(fake, context, "auto_lock_media")
+        elif action.startswith("media:"):
+            await q.answer("این دکمه‌ها فعلاً نمایشی هستند.")
         return
     if data.startswith("ui:"):
         return
