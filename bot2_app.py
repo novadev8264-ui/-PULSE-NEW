@@ -563,6 +563,26 @@ ADVANCED_ITEM_TITLES = {
     slug: title for title, slug in ADVANCED_PAGE_ONE + ADVANCED_PAGE_TWO
 }
 
+def auto_lock_menu_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(fancy_button_label("🔵 • قفل خودکار گروه"), callback_data="auto_lock:group")],
+        [InlineKeyboardButton(fancy_button_label("🔵 • قفل خودکار رسانه"), callback_data="auto_lock:media")],
+        [InlineKeyboardButton(fancy_button_label("⬅️"), callback_data="panel:advanced_settings")],
+    ])
+
+
+def auto_lock_group_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(fancy_button_label("🔴 • وضعیت قفل خودکار | غیرفعال"), callback_data="auto_lock:group:status")],
+        [InlineKeyboardButton(fancy_button_label("🔵 • ساعت قفل"), callback_data="auto_lock:group:lock_time"),
+         InlineKeyboardButton(fancy_button_label("| --:-- |"), callback_data="auto_lock:group:lock_value")],
+        [InlineKeyboardButton(fancy_button_label("🔵 • ساعت بازشدن"), callback_data="auto_lock:group:open_time"),
+         InlineKeyboardButton(fancy_button_label("| --:-- |"), callback_data="auto_lock:group:open_value")],
+        [InlineKeyboardButton(fancy_button_label("🟢 • تنظیم ساعت قفل خودکار"), callback_data="auto_lock:group:set_time")],
+        [InlineKeyboardButton(fancy_button_label("⬅️"), callback_data="auto_lock:menu")],
+    ])
+
+
 def tabchi_settings_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
         [InlineKeyboardButton(fancy_button_label("🟢 • وضعیت تبچی : فعال"), callback_data="ui:tabchi:status")],
@@ -1040,6 +1060,12 @@ async def show_panel(update: Update, context: ContextTypes.DEFAULT_TYPE, section
         page = 1 if section == "advanced_settings" else 2
         text = panel_header("تنظیمات پیشرفته", update, f"بخش موردنظر را انتخاب نمایید • صفحه {page} از ۲")
         markup = advanced_settings_keyboard(page)
+    elif section == "advanced_item_1_auto_lock":
+        text = panel_header("قفل خودکار", update, "بخش مورد نظر خود را انتخاب نمایید.")
+        markup = auto_lock_menu_keyboard()
+    elif section == "auto_lock_group":
+        text = panel_header("قفل خودکار گروه", update, "بخش مورد نظر خود را انتخاب نمایید.")
+        markup = auto_lock_group_keyboard()
     elif section == "advanced_item_1_tabchi":
         text = panel_header("ضدتبچی", update, "بخش موردنظر را انتخاب نمایید.")
         markup = tabchi_settings_keyboard()
@@ -1173,6 +1199,15 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         return
     if data in ("panel:close", "help:close"):
         if q.message: await q.message.delete()
+        return
+    if data.startswith("auto_lock:"):
+        action = data.split(":", 1)[1]
+        if action == "menu":
+            fake = Update(update.update_id, callback_query=q)
+            await show_panel(fake, context, "advanced_item_1_auto_lock")
+        elif action == "group":
+            fake = Update(update.update_id, callback_query=q)
+            await show_panel(fake, context, "auto_lock_group")
         return
     if data.startswith("ui:"):
         return
