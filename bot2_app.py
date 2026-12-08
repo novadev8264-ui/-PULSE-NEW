@@ -501,7 +501,7 @@ def settings_submenu_keyboard() -> InlineKeyboardMarkup:
 
 
 ADVANCED_PAGE_ONE = [
-    ("ضدربات", "antibot"), ("ضدتجسسی", "antispy"), ("ضدخیانت", "anticheat"),
+    ("ضدربات", "antibot"), ("ضدتبچی", "tabchi"), ("ضدخیانت", "anticheat"),
     ("قفل خودکار", "auto_lock"), ("پاکسازی", "cleanup"),
     ("ضد ممبر دزدی", "anti_member_theft"), ("سامانه پیامکی", "sms_system"),
     ("خوشامدگویی", "welcome"), ("عضویت اجباری", "mandatory_membership"),
@@ -526,7 +526,7 @@ def advanced_settings_keyboard(page: int = 1) -> InlineKeyboardMarkup:
     if page == 1:
         rows.append([InlineKeyboardButton(fancy_button_label("🌟 • ضدربات"), callback_data="panel:advanced_item_1_antibot")])
         rows.extend([
-            [InlineKeyboardButton(fancy_button_label("🌟 • ضدتجسسی"), callback_data="panel:advanced_item_1_antispy"),
+            [InlineKeyboardButton(fancy_button_label("🌟 • ضدتبچی"), callback_data="panel:advanced_item_1_tabchi"),
              InlineKeyboardButton(fancy_button_label("🌟 • ضدخیانت"), callback_data="panel:advanced_item_1_anticheat")],
             [InlineKeyboardButton(fancy_button_label("🌟 • قفل خودکار"), callback_data="panel:advanced_item_1_auto_lock"),
              InlineKeyboardButton(fancy_button_label("🌟 • پاکسازی"), callback_data="panel:advanced_item_1_cleanup")],
@@ -562,6 +562,38 @@ def advanced_settings_keyboard(page: int = 1) -> InlineKeyboardMarkup:
 ADVANCED_ITEM_TITLES = {
     slug: title for title, slug in ADVANCED_PAGE_ONE + ADVANCED_PAGE_TWO
 }
+
+def tabchi_settings_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(fancy_button_label("🟢 • وضعیت تبچی : فعال"), callback_data="ui:tabchi:status")],
+        [InlineKeyboardButton(fancy_button_label("🟢 • وضعیت ممنوعیت : فعال"), callback_data="ui:tabchi:ban")],
+        [InlineKeyboardButton(fancy_button_label("🟢 • آنتی بیولینک : فعال"), callback_data="ui:tabchi:antilink")],
+        [InlineKeyboardButton(fancy_button_label("🟣 • حالت تبچی | سکوت"), callback_data="ui:tabchi:mode")],
+        [InlineKeyboardButton(fancy_button_label("🟢 • پنل ممنوعیت"), callback_data="ui:tabchi:ban_panel")],
+        [InlineKeyboardButton(fancy_button_label("⬅️"), callback_data="panel:advanced_settings")],
+    ])
+
+
+def anticheat_settings_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(fancy_button_label("🟢 • وضعیت ضدخیانت فعال"), callback_data="ui:anticheat:status")],
+        [InlineKeyboardButton(fancy_button_label("🟢 • زمان بررسی خیانت"), callback_data="ui:anticheat:time")],
+        [InlineKeyboardButton(fancy_button_label("⏪"), callback_data="ui:anticheat:time:down"),
+         InlineKeyboardButton(fancy_button_label("‹"), callback_data="ui:anticheat:time:prev"),
+         InlineKeyboardButton(fancy_button_label("| 2 |"), callback_data="ui:anticheat:time:value"),
+         InlineKeyboardButton(fancy_button_label("›"), callback_data="ui:anticheat:time:next"),
+         InlineKeyboardButton(fancy_button_label("⏩"), callback_data="ui:anticheat:time:up")],
+        [InlineKeyboardButton(fancy_button_label("🟢 • تعداد ضدخیانت"), callback_data="ui:anticheat:count")],
+        [InlineKeyboardButton(fancy_button_label("⏪"), callback_data="ui:anticheat:count:down"),
+         InlineKeyboardButton(fancy_button_label("‹"), callback_data="ui:anticheat:count:prev"),
+         InlineKeyboardButton(fancy_button_label("| 3 |"), callback_data="ui:anticheat:count:value"),
+         InlineKeyboardButton(fancy_button_label("›"), callback_data="ui:anticheat:count:next"),
+         InlineKeyboardButton(fancy_button_label("⏩"), callback_data="ui:anticheat:count:up")],
+        [InlineKeyboardButton(fancy_button_label("🟢 • عزل"), callback_data="ui:anticheat:isolation"),
+         InlineKeyboardButton(fancy_button_label("🔵 • حالت ضدخیانت"), callback_data="ui:anticheat:mode")],
+        [InlineKeyboardButton(fancy_button_label("⬅️"), callback_data="panel:advanced_settings")],
+    ])
+
 
 def admin_permission_line(member) -> str:
     user = member.user
@@ -1008,12 +1040,18 @@ async def show_panel(update: Update, context: ContextTypes.DEFAULT_TYPE, section
         page = 1 if section == "advanced_settings" else 2
         text = panel_header("تنظیمات پیشرفته", update, f"بخش موردنظر را انتخاب نمایید • صفحه {page} از ۲")
         markup = advanced_settings_keyboard(page)
+    elif section == "advanced_item_1_tabchi":
+        text = panel_header("ضدتبچی", update, "بخش موردنظر را انتخاب نمایید.")
+        markup = tabchi_settings_keyboard()
+    elif section == "advanced_item_1_anticheat":
+        text = panel_header("ضدخیانت", update, "بخش موردنظر را انتخاب نمایید.")
+        markup = anticheat_settings_keyboard()
     elif section.startswith("advanced_item_"):
         item_ref = section[len("advanced_item_"):]
         page_text, slug = item_ref.split("_", 1)
         page = 2 if page_text == "2" else 1
         title = ADVANCED_ITEM_TITLES.get(slug, "تنظیمات")
-        text = panel_header(title, update, "صفحه این گزینه آماده است؛ جزئیات و عملکرد آن را در مرحله بعد طبق توضیحات شما پیاده‌سازی می‌کنیم.")
+        text = panel_header(title, update, "صفحه این گزینه هنوز آماده‌سازی نشده است.")
         back = "panel:advanced_settings_2" if page == 2 else "panel:advanced_settings"
         markup = panel_footer([[InlineKeyboardButton(fancy_button_label("بازگشت"), callback_data=back)]])
     elif section == "core_permissions":
@@ -1135,6 +1173,9 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         return
     if data in ("panel:close", "help:close"):
         if q.message: await q.message.delete()
+        return
+    if data.startswith("ui:"):
+        await q.answer("این دکمه‌ها فعلاً فقط ظاهر پنل هستند.")
         return
     if data.startswith("help:"):
         try: page = int(data.split(":", 1)[1])
