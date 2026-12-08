@@ -323,6 +323,7 @@ def init_db() -> None:
         for field, definition in (
             ("tabchi_enabled", "INTEGER NOT NULL DEFAULT 1"),
             ("tabchi_antilink", "INTEGER NOT NULL DEFAULT 1"),
+            ("tabchi_ban_enabled", "INTEGER NOT NULL DEFAULT 1"),
             ("tabchi_mode", "TEXT NOT NULL DEFAULT 'mute'"),
         ):
             try:
@@ -666,10 +667,11 @@ TABCHI_MODES = {"mute": "سکوت", "warn": "اخطار", "ban": "مسدود", "
 def tabchi_settings_keyboard(current: dict) -> InlineKeyboardMarkup:
     enabled = int(current.get("tabchi_enabled", 1) or 0)
     antilink = int(current.get("tabchi_antilink", 1) or 0)
+    ban_enabled = int(current.get("tabchi_ban_enabled", 1) or 0)
     mode = current.get("tabchi_mode", "mute")
     return InlineKeyboardMarkup([
         [InlineKeyboardButton(fancy_button_label(f"{'🟢' if enabled else '🔴'} • وضعیت تبچی : {'فعال' if enabled else 'غیرفعال'}"), callback_data="ui:tabchi:status")],
-        [InlineKeyboardButton(fancy_button_label(f"{'🟢' if enabled else '🔴'} • وضعیت ممنوعیت : {'فعال' if enabled else 'غیرفعال'}"), callback_data="ui:tabchi:ban")],
+        [InlineKeyboardButton(fancy_button_label(f"{'🟢' if ban_enabled else '🔴'} • وضعیت ممنوعیت : {'فعال' if ban_enabled else 'غیرفعال'}"), callback_data="ui:tabchi:ban")],
         [InlineKeyboardButton(fancy_button_label(f"{'🟢' if antilink else '🔴'} • آنتی‌بیولینک : {'فعال' if antilink else 'غیرفعال'}"), callback_data="ui:tabchi:antilink")],
         [InlineKeyboardButton(fancy_button_label(f"🟣 • حالت تبچی | {TABCHI_MODES.get(mode, 'سکوت')}"), callback_data="ui:tabchi:mode")],
         [InlineKeyboardButton(fancy_button_label("🟢 • پنل ممنوعیت"), callback_data="ui:tabchi:ban_panel")],
@@ -1259,7 +1261,7 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     if not q:
         return
     data = q.data or ""
-    if not data.startswith("install:plan:"):
+    if not data.startswith("install:plan:") and not data.startswith("ui:tabchi:"):
         await q.answer()
     if data.startswith("install:plan:"):
         chat = q.message.chat if q.message else None
@@ -1350,12 +1352,19 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         s = settings(chat.id)
         parts = data.split(":")
         action = parts[2] if len(parts) > 2 else ""
-        if action in ("status", "ban"):
+        if action == "status":
             new_value = 0 if int(s.get("tabchi_enabled", 1) or 0) else 1
             with db() as conn:
                 conn.execute("UPDATE group_settings SET tabchi_enabled=?,updated_at=CURRENT_TIMESTAMP WHERE chat_id=?", (new_value, chat.id))
                 conn.commit()
             await q.answer("وضعیت ضدتبچی " + ("فعال شد." if new_value else "غیرفعال شد."))
+            await q.edit_message_reply_markup(reply_markup=tabchi_settings_keyboard(settings(chat.id)))
+        elif action == "ban":
+            new_value = 0 if int(s.get("tabchi_ban_enabled", 1) or 0) else 1
+            with db() as conn:
+                conn.execute("UPDATE group_settings SET tabchi_ban_enabled=?,updated_at=CURRENT_TIMESTAMP WHERE chat_id=?", (new_value, chat.id))
+                conn.commit()
+            await q.answer("ممنوعیت خودکار " + ("فعال شد." if new_value else "غیرفعال شد."))
             await q.edit_message_reply_markup(reply_markup=tabchi_settings_keyboard(settings(chat.id)))
         elif action == "antilink":
             new_value = 0 if int(s.get("tabchi_antilink", 1) or 0) else 1
@@ -2047,6 +2056,8 @@ async def moderation_handler(update: Update, context: ContextTypes.DEFAULT_TYPE)
             tabchi_reason = tabchi_detection_reason(msg, text, chat.id, user.id)
             if tabchi_reason and (tabchi_reason != "آنتی‌بیولینک" or int(s.get("tabchi_antilink", 1) or 0)):
                 mode = s.get("tabchi_mode", "mute")
+                if mode == "ban" and not int(s.get("tabchi_ban_enabled", 1) or 0):
+                    mode = "delete"
                 await apply_tabchi_action(chat, msg, user, tabchi_reason, mode, context.bot)
                 LOG.info("Anti-tabchi matched chat=%s user=%s reason=%s mode=%s", chat.id, user.id, tabchi_reason, mode)
                 return
